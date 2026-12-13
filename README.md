@@ -1,89 +1,59 @@
 # Plant Disease Detection
 
-A deep learning project that detects and classifies plant diseases from leaf images using **Transfer Learning** and **Pretrained VGGNet**. This system helps farmers and agricultural experts quickly identify plant diseases to take timely action.
+Plant leaf disease classification using the existing VGG16 model, with a Streamlit frontend, FastAPI backend, and MySQL prediction history.
 
----
+## Architecture
+- **Streamlit** (`frontend/app.py`): image upload, prediction display, recent history.
+- **FastAPI** (`backend/main.py`): validates images, preprocesses them, loads the trained Keras model, and exposes prediction/history endpoints.
+- **MySQL**: stores image filename, predicted class, confidence, and timestamp.
 
-## Features
+## Project structure
+```text
+Plant-Disease-Detection/
+├── backend/main.py
+├── frontend/app.py
+├── database/create_database.sql
+├── .env.example
+├── plant_disease_model.h5  # place your trained model here; do not commit if large
+└── requirements.txt
+```
 
-- Detects multiple plant diseases from leaf images.
-- Utilizes **VGGNet pretrained model** for accurate classification.
-- Implements **data augmentation** to improve model generalization.
-- User-friendly interface for uploading leaf images and getting predictions.
-- Can be extended to new plants or disease types.
+## Setup (Windows PowerShell)
 
----
-
-## Dataset
-
-The project uses publicly available plant disease datasets.
-
-- Images are preprocessed and resized to fit the model input.
-- Data augmentation techniques applied:
-  - Rotation
-  - Zoom
-  - Horizontal and vertical flips
-  - Brightness adjustment
-
----
-
-## Technology Stack
-
-- Python 3.x
-- TensorFlow / Keras
-- OpenCV
-- NumPy, Pandas, Matplotlib
-- Pretrained CNN: VGG16
-
----
-
-## Installation
-
- Clone the repository:
-   `bash
-   git clone https://github.com/yourusername/plant-disease-detection.git
-   cd plant-disease-detection
-Create a virtual environment (optional but recommended):
-
+1. Create a virtual environment and install dependencies:
+```powershell
 python -m venv venv
-source venv/bin/activate   # Linux/Mac
-venv\Scripts\activate      # Windows
-
-
-Install dependencies:
-
+.\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+```
 
-Usage
+2. Start MySQL and create the database:
+```sql
+CREATE DATABASE plant_disease_db;
+```
+You can also run the SQL in `database/create_database.sql`.
 
-Train the model:
+3. Copy `.env.example` to `.env` and edit your MySQL credentials. Ensure the trained `plant_disease_model.h5` is in the repository root, or set `MODEL_PATH`. The model file is not included automatically.
 
-python train.py
+4. Start FastAPI from the repository root:
+```powershell
+uvicorn backend.main:app --reload
+```
+API docs: http://127.0.0.1:8000/docs
 
+5. In a second terminal, start Streamlit:
+```powershell
+streamlit run frontend/app.py
+```
+Open the local URL shown by Streamlit (normally http://localhost:8501).
 
-The model uses VGG16 with transfer learning.
+## API endpoints
+- `GET /` — API welcome response.
+- `GET /health` — model and database status.
+- `POST /predict` — JPG/PNG upload; predicts and writes a row to MySQL.
+- `GET /predictions?limit=10` — recent prediction history.
 
-Data augmentation is applied automatically.
+The inference preprocessing resizes to 224x224 RGB and divides pixel values by 255, matching the training generator's rescaling. The model already has a softmax output, so the API does not apply a second softmax.
 
-Test/predict on new images:
-
-python predict.py --image path_to_image.jpg
-
-Results
-
-Achieves high classification accuracy on standard plant disease datasets.
-
-Example predictions:
-
-Leaf Image	Predicted Disease
-
-	Apple Scab
-
-	Tomato Mosaic Virus
-Future Work
-
-Deploy as a web application for real-time predictions.
-
-Add support for more plant species and diseases.
-
-Optimize model for faster inference on mobile devices.
+## Important validation
+Confirm that the 38 class labels in `backend/main.py` match the exact order of `train_generator.class_indices` from your training run. Export the class mapping from training if possible; alphabetical/manual class ordering can silently produce incorrect labels. Run a real local prediction and verify the saved MySQL row before claiming the integration is deployed.
